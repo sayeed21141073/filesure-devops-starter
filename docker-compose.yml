@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  mongo:
+    image: mongo:5.0
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - app-network
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    ports:
+      - "5001:5001"
+    environment:
+      - MONGO_URI=${MONGO_URI}
+    depends_on:
+      - mongo
+    env_file:
+      - .env
+    networks:
+      - app-network
+
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    # The worker is not started by default, it's run on demand
+    # Use 'docker-compose run worker <job_id>'
+    ports:
+      - "9100:9100" # Expose metrics port for local testing
+    environment:
+      - MONGO_URI=${MONGO_URI}
+      - AZURE_BLOB_CONN=${AZURE_BLOB_CONN}
+      - AZURE_CONTAINER=${AZURE_CONTAINER}
+      - JOB_ID=${JOB_ID} # This can be overridden by the command
+    depends_on:
+      - mongo
+    env_file:
+      - .env
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  mongo-data:
